@@ -1,0 +1,71 @@
+# ==============================================================================
+# Docker Compose — User Service
+# ==============================================================================
+# PostgreSQL is user-service-specific so it runs here.
+# Redis and RabbitMQ are already provided by the api-gateway stack —
+# this service joins that network instead of spinning up duplicates.
+#
+# Prerequisites: api-gateway stack must be running first.
+#
+# Usage:
+#   docker-compose up -d
+#   docker-compose down
+#   docker-compose down -v   # also removes postgres volume
+# ==============================================================================
+
+services:
+  # ---------- User Service ----------
+  # user-service:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   container_name: user-service
+  #   ports:
+  #     - '3002:3002'
+  #   environment:
+  #     - NODE_ENV=development
+  #     - PORT=3002
+  #     - DB_HOST=user-service-postgres
+  #     - DB_PORT=5432
+  #     - DB_USERNAME=user_service
+  #     - DB_PASSWORD=user_service_dev_password
+  #     - DB_NAME=user_service_db
+  #     - REDIS_URL=redis://redis:6379        # 'redis' = container name in api-gateway network
+  #     - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672  # same
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   networks:
+  #     - user-net
+  #     - api-gateway_gateway-net            # join api-gateway's network to reach Redis + RabbitMQ
+
+  # ---------- PostgreSQL ---------- 
+  # User-service-specific — stores user profiles and activity logs
+
+  user-db:
+    image: postgres:16-alpine
+    container_name: user-db
+    environment:
+      POSTGRES_DB: user_service_db
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: user_service_dev_password
+    ports:
+      - '5434:5432'
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U user_service']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shared-net
+
+volumes:
+  user_db_data:
+    driver: local
+
+networks:
+  shared-net:
+    external: true
